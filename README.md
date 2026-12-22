@@ -4,7 +4,7 @@ Practise Mandarin by stepping into a room and talking to the person inside it. T
 
 ## Run it
 
-Needs Node 22.18 or newer.
+Needs Node 24.
 
 ```bash
 npm install
@@ -34,15 +34,25 @@ Each character's voice and style are in `shared/scenarios.ts`, and Teacher Lin's
 | Command | What it does |
 |---|---|
 | `npm run dev` | Web app on 5173, API on 8787 |
-| `npm test` | Checks pinyin, the scripted scenes and reply parsing |
+| `npm test` | Checks pinyin, the scripted scenes, reply parsing and the usage limits |
 | `npm run voices` | Records scripted lines that have no audio yet |
 | `npm run build && npm start` | Builds, then serves everything on http://localhost:8787 |
+
+## Putting it online
+
+The app is a Vercel project of its own, at voicepal.lydiajiang.dev. The portfolio (the portfolio-26 repo) is a separate project at lydiajiang.dev and only links here.
+
+- Add `GEMINI_API_KEY` under Settings > Environment Variables in Vercel. Never commit it.
+- Set a monthly spend cap for the key's project at https://aistudio.google.com/spend. It is the only firm limit on the bill, and can lag by about ten minutes.
+- `server/limits.ts` limits each browser, each address and everyone together. Counts are in memory, so they slow people down but can reset. `.env.example` lists the settings.
+- `vercel.json` sends every `/api/…` request to `api/index.ts`.
 
 ## Where things are
 
 - `shared/scenarios.ts`: every room's character, goals, vocabulary and script. A character's `story` lists facts about their life that live replies stay true to. Add a scenario here, then its picture in `src/components/Scene.tsx`, the character's portrait in `public/people` and `src/components/Bubble.tsx`, and its place on the wall in `src/components/Wall.tsx`.
 - `server/prompts.ts`: how the characters and the teacher behave.
-- `server/index.ts`: the API. The key stays here and never reaches the browser.
+- `server/app.ts`: the API. The key stays here and never reaches the browser. `server/index.ts` runs it on this computer and `api/index.ts` runs it on Vercel.
+- `server/limits.ts`: usage limits on everything that costs money.
 - `server/gemini.ts`: every call to Gemini, and the choice of models.
 - `server/speech.ts`: live speech from Gemini.
 - `src/lib/speech.ts`: plays the voices, and listens to the learner.
@@ -52,7 +62,7 @@ Each character's voice and style are in `shared/scenarios.ts`, and Teacher Lin's
 ## Good to know
 
 - Conversations are sent to Google, which writes the replies and speaks them. The microphone uses the browser's own speech recognition, and some browsers, including Chrome, send microphone audio to their own speech service.
-- The server only listens on this computer and has no login. Add authentication and rate limits before putting it online, because every conversation uses your Gemini credit.
+- There is no login. Online, anyone can start a conversation, and each one uses your Gemini credit up to the limits above.
 - Settings and goals are saved in the browser. Conversations are not saved.
 
 ## Pictures

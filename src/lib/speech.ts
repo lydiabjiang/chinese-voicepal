@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lineId, voiceOf } from "../../shared/voices.ts";
+import { post } from "./api.ts";
 import recordings from "./recordings.json";
 
 /* ---------- speaking ---------- */
@@ -41,7 +42,7 @@ async function* load(ctx: AudioContext, who: string, text: string, slow: boolean
     buffers.push(buffer);
     yield buffer;
   } else {
-    const res = await fetch("/api/speech", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ who, text, slow }), signal });
+    const res = await post("/api/speech", { who, text, slow }, signal);
     if (!res.ok || !res.body) throw new Error("No speech");
     const reader = res.body.getReader();
     let rest = new Uint8Array(0);

@@ -7,15 +7,26 @@ export type Conversation = {
   history: { who: Turn["who"]; text: string; en?: string; spoken?: boolean }[];
 };
 
-const post = (path: string, body: unknown, signal?: AbortSignal) =>
+/** A random id for this browser, only used to share out the server's Gemini credit fairly. */
+function visitor() {
+  try {
+    let id = localStorage.getItem("voicepal-visitor");
+    if (!id) localStorage.setItem("voicepal-visitor", (id = crypto.randomUUID()));
+    return id;
+  } catch {
+    return "";
+  }
+}
+
+export const post = (path: `/api/${string}`, body: unknown, signal?: AbortSignal) =>
   fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Visitor": visitor() },
     body: JSON.stringify(body),
     signal,
   });
 
-const OFFLINE = "Couldn't reach the VoicePal server. Is it still running?";
+const OFFLINE = "Couldn't reach VoicePal. Check your connection and try again.";
 
 export async function fetchLive(): Promise<boolean> {
   try {
@@ -26,7 +37,7 @@ export async function fetchLive(): Promise<boolean> {
   }
 }
 
-async function json<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+async function json<T>(path: `/api/${string}`, body: unknown, signal?: AbortSignal): Promise<T> {
   const res = await post(path, body, signal).catch((e) => {
     throw signal?.aborted ? e : new Error(OFFLINE);
   });
@@ -36,7 +47,7 @@ async function json<T>(path: string, body: unknown, signal?: AbortSignal): Promi
 }
 
 /** Calls onText with the full text so far each time more arrives. */
-async function stream(path: string, body: unknown, onText: (full: string) => void, signal: AbortSignal) {
+async function stream(path: `/api/${string}`, body: unknown, onText: (full: string) => void, signal: AbortSignal) {
   const res = await post(path, body, signal).catch((e) => {
     throw signal.aborted ? e : new Error(OFFLINE);
   });
