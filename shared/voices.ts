@@ -1,4 +1,4 @@
-import { SCENARIOS, scenarioById, type Voice } from "./scenarios.ts";
+import { SCENARIOS, linesOf, speakersOf, type Voice } from "./scenarios.ts";
 
 /** A native Mandarin voice, because this is the one learners copy. */
 export const TEACHER_VOICE: Voice = { gender: "f", name: "zh-cn-techagent-1", style: "patient, encouraging and clearly articulated, at a relaxed pace" };
@@ -8,10 +8,11 @@ export const NOT_CHINESE = { zh: "不好意思，我没听懂。你能用中文�
 export const SAY_AGAIN = { zh: "嗯？不好意思，你再说一遍，好吗？", en: "Hm? Sorry, could you say that again?" };
 export const GOODBYE = { zh: "谢谢，再见！", en: "Thank you, goodbye!" };
 
-/** `who` is a scenario id, or "teacher". */
+/** `who` is a speaker id (the scenario id, for its main character), or "teacher". */
 export type Line = { who: string; text: string; slow: boolean };
 
-export const voiceOf = (who: string): Voice | undefined => (who === "teacher" ? TEACHER_VOICE : scenarioById(who)?.character.voice);
+const VOICES = new Map<string, Voice>([["teacher", TEACHER_VOICE], ...SCENARIOS.flatMap((s) => speakersOf(s).map((c): [string, Voice] => [c.id, c.voice]))]);
+export const voiceOf = (who: string): Voice | undefined => VOICES.get(who);
 
 export const styleOf = (voice: Voice, slow: boolean) => (slow ? `${voice.style}, speaking very slowly with a small gap between phrases` : voice.style);
 
@@ -30,13 +31,15 @@ export function lineId({ who, text, slow }: Line): string {
   return `${who}-${(b >>> 0).toString(16).padStart(8, "0")}${(a >>> 0).toString(16).padStart(8, "0")}`;
 }
 
-/** Every line that is known in advance, each at both speeds. */
+/** Every line that is known in advance, each at both speeds. Dishes on a menu are short, so one speed is enough. */
 export function knownLines(): Line[] {
   const lines = SCENARIOS.flatMap((s) => [
-    ...[...s.beats, NOT_CHINESE, SAY_AGAIN].map((b) => ({ who: s.id, text: b.zh })),
+    ...s.beats.flatMap((b) => linesOf(s, b)).map((l) => ({ who: l.by, text: l.zh })),
+    ...[NOT_CHINESE, SAY_AGAIN].map((l) => ({ who: s.id, text: l.zh })),
     ...[...s.words, ...s.beats.flatMap((b) => b.replies)].map((p) => ({ who: "teacher", text: p.zh })),
   ]);
   lines.push({ who: "teacher", text: GOODBYE.zh });
-  const all = lines.flatMap((l) => [{ ...l, slow: false }, { ...l, slow: true }]);
+  const dishes = SCENARIOS.flatMap((s) => s.menu?.sections.flatMap((x) => x.dishes) ?? []).map((d) => ({ who: "teacher", text: d.zh, slow: false }));
+  const all = [...lines.flatMap((l) => [{ ...l, slow: false }, { ...l, slow: true }]), ...dishes];
   return [...new Map(all.map((l) => [lineId(l), l])).values()];
 }

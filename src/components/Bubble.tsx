@@ -3,8 +3,8 @@ import { useEffect, useRef } from "react";
 export type Mood = "idle" | "listening" | "thinking" | "speaking";
 
 /** Portraits present in public/people, as <id>.jpg. Anyone else shows their surname on silk. */
-const PORTRAITS = new Set(["market", "cafe", "relatives", "party", "street", "hotpot", "taxi", "pharmacy", "office", "plane", "friend", "checkout", "teacher"]);
-const SURNAMES: Record<string, string> = { market: "王", cafe: "安", relatives: "姑", party: "陈", street: "张", hotpot: "刘", taxi: "赵", pharmacy: "孙", office: "周", plane: "方", friend: "高", checkout: "吴", teacher: "林" };
+const PORTRAITS = new Set(["market", "cafe", "relatives", "party", "street", "hotpot", "taxi", "pharmacy", "office", "plane", "friend", "checkout", "gym", "dogs", "dinner", "ajie", "restaurant", "fastfood", "american", "bump", "trip", "teacher"]);
+const SURNAMES: Record<string, string> = { market: "王", cafe: "安", relatives: "姑", party: "陈", street: "张", hotpot: "刘", taxi: "赵", pharmacy: "孙", office: "周", plane: "方", friend: "高", checkout: "吴", gym: "韩", dogs: "何", dinner: "佳", ajie: "杰", restaurant: "梅", fastfood: "孟", american: "罗", bump: "丁", trip: "苏", teacher: "林" };
 
 const BARS = 84;
 const INNER = 76;

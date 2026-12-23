@@ -1,10 +1,10 @@
-import type { Level, Phrase } from "../../shared/scenarios.ts";
+import type { Level, Phrase, Speaker } from "../../shared/scenarios.ts";
 import type { Review, Turn } from "./types.ts";
 
 export type Conversation = {
   scenarioId: string;
   level: Level;
-  history: { who: Turn["who"]; text: string; en?: string; spoken?: boolean }[];
+  history: { who: Turn["who"]; text: string; en?: string; spoken?: boolean; by?: string }[];
 };
 
 /** A random id for this browser, only used to share out the server's Gemini credit fairly. */
@@ -93,4 +93,23 @@ export function splitReply(raw: string): { zh: string; en: string; complete: boo
     en: text.slice(at).replace(/^\s*(E|EN|EN:)?\s*$/, "").replace(/^\s*EN:\s*/, "").trim(),
     complete: true,
   };
+}
+
+type Part = { by: string; zh: string; en: string; complete: boolean };
+
+/** Splits a reply into who said what. In a group, each person's part starts with their name and a colon. */
+export function splitReplies(raw: string, speakers: Speaker[]): Part[] {
+  const [main] = speakers;
+  const all = (parts: Part[]) => parts.filter((p) => p.zh);
+  if (speakers.length === 1) return all([{ by: main.id, ...splitReply(raw) }]);
+  const names = speakers.flatMap((s) => [s.zh, s.name]).join("|");
+  const starts = [...raw.matchAll(new RegExp(`(?:^|\\n)\\s*(${names})\\s*[：:]`, "g"))];
+  // Until the first line is over, this may just be a name that is still arriving.
+  if (!starts.length) return raw.includes("\n") ? all([{ by: main.id, ...splitReply(raw) }]) : [];
+  return all(starts.map((m, i) => {
+    const { zh, en, complete } = splitReply(raw.slice(m.index + m[0].length, starts[i + 1]?.index));
+    const by = speakers.find((s) => s.zh === m[1] || s.name === m[1])!.id;
+    // The next person's name can start arriving below the English.
+    return { by, zh, en: en.split("\n")[0].trim(), complete };
+  }));
 }

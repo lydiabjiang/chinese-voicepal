@@ -20,6 +20,14 @@ const HANG: Record<string, { box: Box; view: string }> = {
   office: { box: [640, 2430, 420, 540], view: "400 0 622 800" },
   plane: { box: [1440, 2270, 600, 470], view: "180 0 1020 800" },
   friend: { box: [2400, 2340, 560, 460], view: "226 0 974 800" },
+  dinner: { box: [90, 3120, 640, 500], view: "90 20 998 780" },
+  restaurant: { box: [690, 3270, 440, 560], view: "130 0 628 800" },
+  american: { box: [1440, 2960, 600, 470], view: "90 0 1021 800" },
+  bump: { box: [1990, 3230, 400, 520], view: "520 100 540 700" },
+  fastfood: { box: [2580, 3110, 420, 540], view: "490 180 482 620" },
+  gym: { box: [1180, 3890, 580, 450], view: "0 40 980 760" },
+  trip: { box: [160, 4060, 600, 470], view: "90 0 1021 800" },
+  dogs: { box: [2260, 4000, 640, 500], view: "150 0 1024 800" },
 };
 
 /** Small frames of old cloth, and one hutong gate, hung between the rooms. */
@@ -54,6 +62,10 @@ const BEHIND: Cutout[] = [
   { art: "lotus", box: [2850, 1600, 215, 323], depth: 0.03 },
   { art: "cabbage", box: [170, 2135, 230, 288], depth: 0.03, below: "checkout" },
   { art: "ginkgo", box: [985, 2500, 245, 365], depth: 0.03, below: "office" },
+  { art: "peach", box: [1880, 2815, 340, 253], depth: 0.03, below: "american" },
+  { art: "noodles", box: [1030, 3640, 300, 233], depth: 0.03, below: "restaurant" },
+  { art: "umbrella", box: [2275, 3595, 320, 271], depth: 0.03, below: "bump" },
+  { art: "sparrows", box: [640, 3915, 310, 244], depth: 0.03 },
 ];
 /** Few and small, except the vase, which stands alone. */
 const IN_FRONT: Cutout[] = [
@@ -66,6 +78,9 @@ const IN_FRONT: Cutout[] = [
   { art: "kite", box: [1890, 2110, 245, 200], depth: 0.05, motion: "glide", below: "plane" },
   { art: "steamer", box: [2820, 2690, 225, 183], depth: 0.02, below: "friend" },
   { art: "vase", box: [2130, 1610, 290, 397], depth: 0.02 },
+  { art: "lantern", box: [400, 2850, 125, 241], depth: 0.02, motion: "swing", below: "dinner" },
+  { art: "dog", box: [1950, 4290, 270, 202], depth: 0.02, below: "dogs" },
+  { art: "suitcase", box: [785, 4375, 245, 161], depth: 0.02, below: "trip" },
 ];
 
 /** A room's place in the single column shown on a phone. */
@@ -91,6 +106,13 @@ const WORDS: Record<string, [zh: string, pinyin: string, en: string]> = {
   kite: ["风筝", "fēngzheng", "kite"],
   steamer: ["小笼包", "xiǎolóngbāo", "soup dumplings"],
   vase: ["花瓶", "huāpíng", "vase"],
+  peach: ["桃子", "táozi", "peach"],
+  noodles: ["牛肉面", "niúròu miàn", "beef noodles"],
+  umbrella: ["雨伞", "yǔsǎn", "umbrella"],
+  sparrows: ["麻雀", "máquè", "sparrows"],
+  lantern: ["灯笼", "dēnglong", "lantern"],
+  dog: ["小狗", "xiǎogǒu", "little dog"],
+  suitcase: ["行李箱", "xínglixiāng", "suitcase"],
 };
 
 /** What each one does when you point at it. Anything not listed rustles. */
@@ -107,6 +129,8 @@ const TRICKS: Record<string, { frames: Keyframe[]; ms: number; origin?: string }
   kite: { frames: [{ translate: "0 0", rotate: "0deg" }, { translate: "26px -44px", rotate: "7deg" }, { translate: "-20px -58px", rotate: "-8deg" }, { translate: "0 0", rotate: "0deg" }], ms: 3200 },
   birdcage: { frames: sway(9), ms: 2600, origin: "50% 0" },
   chilli: { frames: sway(7), ms: 2400, origin: "50% 0" },
+  lantern: { frames: sway(8), ms: 2600, origin: "50% 0" },
+  dog: { frames: [{ translate: "0 0" }, { translate: "-8px -26px", rotate: "-4deg" }, { translate: "-14px 0" }, { translate: "-8px -18px", rotate: "3deg" }, { translate: "0 0" }], ms: 1300, origin: "50% 90%" },
   teapot: { frames: [{ rotate: "0deg" }, { rotate: "-15deg", offset: 0.35 }, { rotate: "-15deg", offset: 0.6 }, { rotate: "0deg" }], ms: 1900, origin: "60% 80%" },
 };
 const RUSTLE = { frames: sway(2.6), ms: 1700, origin: "50% 90%" };

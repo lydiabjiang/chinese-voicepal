@@ -100,11 +100,12 @@ export function useSpeaker() {
     return stop;
   }, [stop]);
 
-  const useDevice = useCallback((key: string, text: string, gender: "f" | "m", slow: boolean, mine: AbortController) => {
+  const useDevice = useCallback((key: string, text: string, gender: "f" | "m", slow: boolean, mine: AbortController) => new Promise<boolean>((done) => {
     const voice = window.speechSynthesis && deviceVoice(gender);
     if (!voice) {
       setSpeaking(null);
-      return setProblem("Gemini's voice isn't available, and this device has no Mandarin voice.");
+      setProblem("Gemini's voice isn't available, and this device has no Mandarin voice.");
+      return done(false);
     }
     setProblem("Gemini's voice isn't available right now, so you're hearing this device's voice.");
     const u = new SpeechSynthesisUtterance(text);
@@ -116,15 +117,22 @@ export function useSpeaker() {
       device.current = true;
       setSpeaking(key);
     };
-    u.onend = u.onerror = () => job.current === mine && stop();
+    mine.signal.addEventListener("abort", () => done(false), { once: true });
+    u.onend = u.onerror = () => {
+      done(!mine.signal.aborted);
+      if (job.current === mine) stop();
+    };
     speechSynthesis.speak(u);
-  }, [stop]);
+  }), [stop]);
 
-  /** `key` identifies what is being said, so the UI can animate the right thing. `who` is a scenario id or "teacher". */
+  /**
+   * `key` identifies what is being said, so the UI can animate the right thing. `who` is a speaker id or "teacher".
+   * Resolves when the line is over: true if it ran its course, false if it was interrupted or couldn't play.
+   */
   const speak = useCallback(
-    async (key: string, text: string, who: string, slow: boolean) => {
+    async (key: string, text: string, who: string, slow: boolean): Promise<boolean> => {
       const voice = voiceOf(who);
-      if (!text || !voice) return;
+      if (!text || !voice) return false;
       stop();
       const mine = new AbortController();
       job.current = mine;
@@ -137,13 +145,16 @@ export function useSpeaker() {
         const running = () => ctx.state === "running";
         if (!running()) {
           await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
-          if (signal.aborted) return;
-          if (!running()) return stop();
+          if (signal.aborted) return false;
+          if (!running()) {
+            stop();
+            return false;
+          }
         }
         let at = 0;
         let last: AudioBufferSourceNode | null = null;
         for await (const buffer of load(ctx, who, text, slow, signal)) {
-          if (signal.aborted) return;
+          if (signal.aborted) return false;
           const source = ctx.createBufferSource();
           source.buffer = buffer;
           source.connect(meter);
@@ -158,15 +169,22 @@ export function useSpeaker() {
             setSpeaking(key);
           }
         }
-        if (signal.aborted) return;
-        // The final piece may already have finished if the stream closed late.
-        setTimeout(() => job.current === mine && stop(), Math.max(0, at - ctx.currentTime) * 1000 + 60);
+        if (signal.aborted) return false;
         if (!last) throw new Error("No speech");
+        // The final piece may already have finished if the stream closed late.
+        await new Promise<void>((r) => {
+          setTimeout(r, Math.max(0, at - ctx.currentTime) * 1000 + 60);
+          signal.addEventListener("abort", () => r(), { once: true });
+        });
+        if (signal.aborted) return false;
+        stop();
+        return true;
       } catch {
-        if (signal.aborted || job.current !== mine) return;
+        if (signal.aborted || job.current !== mine) return false;
         // If the line broke off partway, let the learner replay it. Don't start again in another voice.
-        if (started) stop();
-        else useDevice(key, text, voice.gender, slow, mine);
+        if (!started) return useDevice(key, text, voice.gender, slow, mine);
+        stop();
+        return true;
       }
     },
     [stop, useDevice],

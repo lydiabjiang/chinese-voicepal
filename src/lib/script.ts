@@ -1,4 +1,4 @@
-import type { Phrase, Scenario } from "../../shared/scenarios.ts";
+import { linesOf, type Phrase, type Scenario } from "../../shared/scenarios.ts";
 import { GOODBYE, NOT_CHINESE, SAY_AGAIN } from "../../shared/voices.ts";
 import type { Review } from "./types.ts";
 
@@ -19,16 +19,16 @@ const COMMON_MISTAKES: { find: RegExp; replace: string; note: string }[] = [
   { find: /我(.{1,4})和(喜欢|想|要)/, replace: "我$1，也$2", note: "和 only joins nouns. Use 也 to add a second verb." },
 ];
 
-export type ScriptStep = { reply: Phrase; next: number };
+export type ScriptStep = { reply: (Phrase & { by: string })[]; next: number };
 
 export function scriptReply(s: Scenario, beat: number, said: string, misses: number): ScriptStep {
   const last = s.beats.length - 1;
-  if (beat >= last) return { reply: s.beats[last], next: last };
+  if (beat >= last) return { reply: linesOf(s, s.beats[last]), next: last };
   if (!hasChinese(said)) {
-    return { reply: NOT_CHINESE, next: beat };
+    return { reply: [{ by: s.id, ...NOT_CHINESE }], next: beat };
   }
-  if (new RegExp(s.beats[beat].accept).test(said) || misses > 0) return { reply: s.beats[beat + 1], next: beat + 1 };
-  return { reply: SAY_AGAIN, next: beat };
+  if (new RegExp(s.beats[beat].accept).test(said) || misses > 0) return { reply: linesOf(s, s.beats[beat + 1]), next: beat + 1 };
+  return { reply: [{ by: s.id, ...SAY_AGAIN }], next: beat };
 }
 
 export function scriptReview(s: Scenario, beat: number, said: string, allSaid: string[]): Review {
@@ -54,6 +54,6 @@ export function scriptReview(s: Scenario, beat: number, said: string, allSaid: s
 export function scriptSuggest(s: Scenario, beat: number): { tip: string; replies: Phrase[] } {
   const b = s.beats[beat];
   return b.replies.length
-    ? { tip: `You've just heard: “${b.en}”`, replies: b.replies }
+    ? { tip: `You've just heard: “${linesOf(s, b).map((l) => l.en).join(" ")}”`, replies: b.replies }
     : { tip: "The scene is winding up, so a goodbye is all you need.", replies: [GOODBYE] };
 }

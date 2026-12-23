@@ -1,6 +1,6 @@
 import express, { type Request, type Response } from "express";
 import { z } from "zod";
-import { scenarioById, type Scenario } from "../shared/scenarios.ts";
+import { scenarioById, speakersOf, type Scenario } from "../shared/scenarios.ts";
 import { voiceOf } from "../shared/voices.ts";
 import { chatModel, connected, explain, fill, teacherModel, write, type Message } from "./gemini.ts";
 import { limited, spent } from "./limits.ts";
@@ -13,7 +13,7 @@ const Body = z.object({
   scenarioId: z.string().max(40),
   level: z.enum(["beginner", "elementary", "intermediate"]),
   history: z
-    .array(z.object({ who: z.enum(["them", "you"]), text: z.string().min(1).max(600), en: z.string().max(1200).optional(), spoken: z.boolean().optional() }))
+    .array(z.object({ who: z.enum(["them", "you"]), text: z.string().min(1).max(600), en: z.string().max(1200).optional(), spoken: z.boolean().optional(), by: z.string().max(40).optional() }))
     .min(1)
     .max(120),
 });
@@ -21,16 +21,25 @@ type Conversation = z.infer<typeof Body>;
 
 const AskBody = Body.extend({ question: z.string().min(1).max(600) });
 
-function toMessages(history: Conversation["history"]): Message[] {
-  return [
-    { from: "user", text: "(The learner arrives. You speak first.)" },
-    ...history.map((t): Message => (t.who === "you" ? { from: "user", text: t.text } : { from: "model", text: `${t.text}\nEN: ${t.en ?? ""}` })),
-  ];
+/** The Chinese name of whoever said a line. */
+const nameOf = (s: Scenario, by?: string) => (speakersOf(s).find((c) => c.id === by) ?? s.character).zh;
+
+function toMessages(s: Scenario, history: Conversation["history"]): Message[] {
+  const messages: Message[] = [{ from: "user", text: "(The learner arrives. You speak first.)" }];
+  for (const t of history) {
+    const from = t.who === "you" ? "user" : "model";
+    const text = from === "user" ? t.text : `${s.others ? `${nameOf(s, t.by)}：` : ""}${t.text}\nEN: ${t.en ?? ""}`;
+    const last = messages[messages.length - 1];
+    // In a group, what several people say in a row was one answer.
+    if (from === "model" && last.from === "model") last.text += `\n${text}`;
+    else messages.push({ from, text });
+  }
+  return messages;
 }
 
 function toTranscript(s: Scenario, history: Conversation["history"]): string {
   const lines = history.map(
-    (t) => `${t.who === "you" ? `Learner (${t.spoken ? "spoken" : "typed"})` : s.character.zh}: ${t.text}`,
+    (t) => `${t.who === "you" ? `Learner (${t.spoken ? "spoken" : "typed"})` : nameOf(s, t.by)}: ${t.text}`,
   );
   return `<conversation>\n${lines.join("\n")}\n</conversation>`;
 }
@@ -113,7 +122,7 @@ routes.get("/status", async (_req, res) => {
 routes.post("/chat", async (req, res) => {
   const r = read(Body, req, res);
   if (!r) return;
-  await streamText(res, chatModel(), characterPrompt(r.scenario, r.body.level), toMessages(r.body.history));
+  await streamText(res, chatModel(), characterPrompt(r.scenario, r.body.level), toMessages(r.scenario, r.body.history));
 });
 
 routes.post("/teacher/review", async (req, res) => {

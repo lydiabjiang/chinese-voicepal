@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LEVELS, SCENARIOS, scenarioById } from "../shared/scenarios.ts";
+import { LEVELS, SCENARIOS, scenarioById, speakersOf } from "../shared/scenarios.ts";
 import { Room } from "./components/Room.tsx";
 import { Wall } from "./components/Wall.tsx";
 import { fetchLive } from "./lib/api.ts";
@@ -93,7 +93,7 @@ export function App() {
                 <a href={`#/room/${s.id}`}>
                   <span lang="zh-CN" className="zh">{s.zh}</span>
                   <span className="serif">{s.title}</span>
-                  <span className="muted">{s.character.name}, {s.character.role.toLowerCase()}</span>
+                  <span className="muted">{s.others ? speakersOf(s).map((c) => c.name).join(" and ") : `${s.character.name}, ${s.character.role.toLowerCase()}`}</span>
                 </a>
               </li>
             ))}
@@ -105,7 +105,7 @@ export function App() {
       <dialog ref={credits} className="sheet index" aria-labelledby="credits-title" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
         <div className="index-in">
           <h2 id="credits-title">Picture credits</h2>
-          <p>The people are AI-generated and don’t exist. So are the painted cut-outs, such as the birdcage and the tangerines, and the scenes for the office, the plane, the teahouse and the checkout. The pictures below have been cropped, recoloured or cut out for VoicePal. Edited versions of the CC BY-SA photographs are shared under the same licences.</p>
+          <p>The people are AI-generated and don’t exist. So are the painted cut-outs, such as the birdcage and the tangerines, and most of the rooms, from the office and the plane to the gym and the burger counter. The pictures below have been cropped, recoloured or cut out for VoicePal. Edited versions of the CC BY-SA photographs are shared under the same licences.</p>
           <ul className="credits">
             {CREDITS.map((c) => (
               <li key={c.page}>

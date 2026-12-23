@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { Scenario } from "../../shared/scenarios.ts";
-import { api, splitReply, type Conversation } from "../lib/api.ts";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { linesOf, speakersOf, type Phrase, type Scenario } from "../../shared/scenarios.ts";
+import { api, splitReplies, type Conversation } from "../lib/api.ts";
 import { scriptReply, scriptReview, scriptSuggest } from "../lib/script.ts";
 import { useListener, useSpeaker } from "../lib/speech.ts";
 import type { Settings } from "../lib/store.ts";
 import type { Note, Review, Turn } from "../lib/types.ts";
 import { Bubble, type Mood } from "./Bubble.tsx";
+import { MenuSheet } from "./MenuSheet.tsx";
 import { Scene } from "./Scene.tsx";
 import { TeacherPanel } from "./TeacherPanel.tsx";
 import { PlayButton, Zh } from "./Zh.tsx";
@@ -20,9 +21,10 @@ type Props = {
 };
 
 export function Room({ scenario, settings, live, onGoals }: Props) {
-  const who = scenario.character;
-  const opening = scenario.beats[0];
-  const [turns, setTurns] = useState<Turn[]>(() => [{ id: 0, who: "them", zh: opening.zh, en: opening.en }]);
+  const cast = useMemo(() => speakersOf(scenario), [scenario]);
+  const opening = useMemo(() => linesOf(scenario, scenario.beats[0]).map((l, id): Turn => ({ id, who: "them", ...l })), [scenario]);
+  const nameOf = (by?: string) => (cast.find((c) => c.id === by) ?? cast[0]).name;
+  const [turns, setTurns] = useState<Turn[]>(opening);
   const [notes, setNotes] = useState<Note[]>([]);
   const [goals, setGoals] = useState<number[]>([]);
   const [draft, setDraft] = useState("");
@@ -33,8 +35,9 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
   const [teacherOpen, setTeacherOpen] = useState(() => matchMedia("(min-width: 1000px)").matches);
   const [unread, setUnread] = useState(0);
   const [nudge, setNudge] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const ids = useRef(1);
+  const ids = useRef(100);
   const script = useRef({ beat: 0, misses: 0 });
   const abort = useRef<AbortController>(new AbortController());
   const log = useRef<HTMLDivElement>(null);
@@ -47,23 +50,40 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
 
   const { speak, stop, speaking, loudness, problem: voiceProblem } = useSpeaker();
 
-  const sayLine = useCallback(
-    (turnId: number, zh: string, force = false) => {
-      if (force || now.current.settings.voice) void speak(`turn-${turnId}`, zh, scenario.id, now.current.settings.slow);
+  // Lines waiting to be heard. In a group, people speak one after another.
+  const queue = useRef({ round: 0, tail: Promise.resolve() });
+  const hush = useCallback(() => {
+    queue.current.round++;
+    stop();
+  }, [stop]);
+  const sayNext = useCallback(
+    (t: Pick<Turn, "id" | "zh" | "by">) => {
+      const q = queue.current;
+      const { round } = q;
+      q.tail = q.tail.then(async () => {
+        if (round !== q.round || !now.current.settings.voice) return;
+        const finished = await speak(`turn-${t.id}`, t.zh, t.by ?? scenario.id, now.current.settings.slow);
+        if (!finished && round === q.round) q.round++;
+      });
     },
     [speak, scenario.id],
   );
+  /** Something the learner asked to hear. It replaces whatever is being said. */
+  const play = (key: string, text: string, who: string, slow = settings.slow) => {
+    queue.current.round++;
+    void speak(key, text, who, slow);
+  };
 
-  // Arrive: the character speaks first.
+  // Arrive: the other person speaks first.
   useEffect(() => {
     abort.current = new AbortController();
-    const t = setTimeout(() => sayLine(0, opening.zh), 500);
+    const t = setTimeout(() => opening.forEach(sayNext), 500);
     return () => {
       clearTimeout(t);
       abort.current.abort();
-      stop();
+      hush();
     };
-  }, [opening.zh, sayLine, stop]);
+  }, [opening, sayNext, hush]);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
@@ -80,7 +100,7 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
   const conversation = (list: Turn[]): Conversation => ({
     scenarioId: scenario.id,
     level: now.current.settings.level,
-    history: list.slice(-100).map((t) => ({ who: t.who, text: t.zh, en: t.en || undefined, spoken: t.spoken })),
+    history: list.slice(-100).map((t) => ({ who: t.who, text: t.zh, en: t.en || undefined, spoken: t.spoken, by: t.by })),
   });
 
   const applyReview = (turn: Turn, review: Review) => {
@@ -91,45 +111,42 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
     addNote({ id: ids.current++, kind: "review", turnId: turn.id, said: turn.zh, review });
   };
 
-  /** Gets the character's answer to the conversation so far. Also used to retry. */
+  /** Gets the answer to the conversation so far. Also used to retry. */
   const reply = async (list: Turn[]) => {
     const { signal } = abort.current;
-    const id = ids.current++;
+    const mine: number[] = [];
+    const idAt = (i: number) => (mine[i] ??= ids.current++);
     setWaiting(true);
     setError("");
     try {
       if (live) {
-        let spoken = false;
-        const show = (raw: string) => {
-          const { zh, en, complete } = splitReply(raw);
-          if (!zh) return;
+        let spoken = 0;
+        const show = (raw: string, over = false) => {
+          const parts = splitReplies(raw, cast);
+          if (!parts.length) return;
           setWaiting(false);
-          const turn: Turn = { id, who: "them", zh, en, streaming: true };
-          setTurns((all) => (all.some((t) => t.id === id) ? all.map((t) => (t.id === id ? turn : t)) : [...all, turn]));
-          if (complete && !spoken) {
-            spoken = true;
-            sayLine(id, zh);
-          }
+          const said = parts.map((p, i): Turn => ({ id: idAt(i), who: "them", by: p.by, zh: p.zh, en: p.en, streaming: !over }));
+          setTurns((all) => [...all.filter((t) => !mine.includes(t.id)), ...said]);
+          while (spoken < parts.length && (over || parts[spoken].complete)) sayNext(said[spoken++]);
         };
         const full = await api.chat(conversation(list), show, signal);
-        const { zh } = splitReply(full);
-        if (!zh) throw new Error("No reply came back. Try again.");
-        patch(id, { streaming: false });
-        if (!spoken) sayLine(id, zh);
+        show(full, true);
+        if (!mine.length) throw new Error("No reply came back. Try again.");
       } else {
-        const said = list[list.length - 1].zh;
+        const heard = list[list.length - 1].zh;
         const { beat, misses } = script.current;
-        const step = scriptReply(scenario, beat, said, misses);
+        const step = scriptReply(scenario, beat, heard, misses);
         script.current = { beat: step.next, misses: step.next === beat ? misses + 1 : 0 };
         await new Promise((r) => setTimeout(r, 900));
         if (signal.aborted) return;
-        setTurns((all) => [...all, { id, who: "them", ...step.reply }]);
-        sayLine(id, step.reply.zh);
+        const said = step.reply.map((l: Phrase & { by: string }, i): Turn => ({ id: idAt(i), who: "them", ...l }));
+        setTurns((all) => [...all, ...said]);
+        said.forEach(sayNext);
       }
     } catch (e) {
       if (signal.aborted) return;
-      setTurns((all) => all.filter((t) => t.id !== id));
-      stop();
+      setTurns((all) => all.filter((t) => !mine.includes(t.id)));
+      hush();
       setError((e as Error).message);
     }
     setWaiting(false);
@@ -140,7 +157,7 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
   const send = (raw: string, spoken: boolean) => {
     const text = raw.trim();
     if (!text || busy) return;
-    stop();
+    hush();
     setDraft("");
     setDraftSpoken(false);
     setNudge(false);
@@ -169,7 +186,7 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
 
   const toggleMic = () => {
     if (mic.listening) return mic.finish();
-    stop();
+    hush();
     setNudge(false);
     mic.start();
   };
@@ -240,7 +257,8 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
     if (e.key === "Enter" && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault();
   };
 
-  const mood: Mood = speaking?.startsWith("turn-") ? "speaking" : mic.listening ? "listening" : waiting ? "thinking" : "idle";
+  const talking = turns.find((t) => speaking === `turn-${t.id}`)?.by;
+  const mood = (id: string): Mood => talking === id ? "speaking" : talking ? "idle" : mic.listening ? "listening" : waiting ? "thinking" : "idle";
   const mine = turns.filter((t) => t.who === "you");
   const corrections = mine.filter((t) => t.review && t.review.verdict !== "good" && t.review.corrected);
 
@@ -250,7 +268,7 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
     abort.current = new AbortController();
     mic.cancel();
     script.current = { beat: 0, misses: 0 };
-    setTurns([{ id: 0, who: "them", zh: opening.zh, en: opening.en }]);
+    setTurns(opening);
     setNotes([]);
     setGoals([]);
     setDraft("");
@@ -258,7 +276,8 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
     setWaiting(false);
     setTeacherBusy(false);
     setUnread(0);
-    sayLine(0, opening.zh);
+    hush();
+    opening.forEach(sayNext);
   };
 
   return (
@@ -266,25 +285,29 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
       <div className="stage frame">
         <div className="mat">
           <Scene id={scenario.id} />
-          <div className="person">
-            <Bubble id={scenario.id} mood={mood} loudness={loudness} />
-            <p className="nameplate"><b>{who.name}</b><span>{who.role}</span></p>
+          <div className={cast.length > 1 ? "person group" : "person"}>
+            {cast.map((c) => (
+              <div className="figure" key={c.id}>
+                <Bubble id={c.id} mood={mood(c.id)} loudness={loudness} />
+                <p className="nameplate"><b>{c.name}</b><span>{c.role}</span></p>
+              </div>
+            ))}
           </div>
           <section className="card" aria-label="Conversation">
             <div className="card-in">
               <header>
                 <h1>{scenario.title} <span lang="zh-CN" className="zh">{scenario.zh}</span></h1>
-                <button type="button" className="plain caps small" onClick={() => { stop(); summary.current?.showModal(); }}>Finish</button>
+                <button type="button" className="plain caps small" onClick={() => { hush(); summary.current?.showModal(); }}>Finish</button>
               </header>
               <div className="log" ref={log} aria-live="polite">
                 {turns.map((t) => (
                   <div key={t.id} className={`turn ${t.who}`}>
-                    <p className="speaker">{t.who === "them" ? who.name : "You"}</p>
+                    <p className="speaker">{t.who === "them" ? nameOf(t.by) : "You"}</p>
                     <div className="line">
                       <p><Zh text={t.zh} pinyin={settings.pinyin && !(t.streaming && !t.en)} /></p>
                       <PlayButton
                         playing={speaking === `turn-${t.id}`}
-                        onClick={() => (t.who === "them" ? sayLine(t.id, t.zh, true) : speak(`t-you-${t.id}`, t.zh, "teacher", settings.slow))}
+                        onClick={() => (t.who === "them" ? play(`turn-${t.id}`, t.zh, t.by ?? scenario.id) : play(`t-you-${t.id}`, t.zh, "teacher"))}
                         label={`Hear ${t.zh}`}
                       />
                     </div>
@@ -296,7 +319,7 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
                     ))}
                   </div>
                 ))}
-                {waiting && <p className="dots" aria-label={`${who.name} is answering`}><i /><i /><i /></p>}
+                {waiting && <p className="dots" aria-label={`${cast.map((c) => c.name).join(" and ")} ${cast.length > 1 ? "are" : "is"} answering`}><i /><i /><i /></p>}
                 {error && (
                   <p className="problem">{error} <button type="button" onClick={() => void reply(now.current.turns)}>Try again</button></p>
                 )}
@@ -317,6 +340,7 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
           onChange={(e) => { setDraft(e.target.value); setDraftSpoken(false); }}
           placeholder={mic.listening ? "Listening…" : "Or type in Chinese"}
         />
+        {scenario.menu && <button type="button" className="pill light" onClick={() => setMenuOpen(true)}>Menu</button>}
         <button className="pill light" disabled={busy || !draft.trim()}>Send</button>
         {!teacherOpen && (
           <button type="button" className={nudge ? "pill light call hint" : "pill light call"} onClick={() => openTeacher()}>
@@ -334,9 +358,18 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
         <TeacherPanel
           scenario={scenario} notes={notes} goals={goals} live={live === true} busy={teacherBusy} nudge={nudge}
           pinyin={settings.pinyin} speaking={speaking} loudness={loudness}
-          onSpeak={(key, text) => speak(key, text, "teacher", settings.slow)}
+          onSpeak={(key, text) => play(key, text, "teacher")}
           onUse={use} onSuggest={() => void suggest()} onAsk={(q) => void ask(q)}
           onClose={() => { setTeacherOpen(false); setUnread(0); }}
+        />
+      )}
+
+      {scenario.menu && (
+        <MenuSheet
+          menu={scenario.menu} open={menuOpen} draft={draft} pinyin={settings.pinyin} speaking={speaking}
+          onSpeak={(key, text) => play(key, text, "teacher", false)}
+          onDraft={(text) => { setDraft(text); setDraftSpoken(false); }}
+          onClose={() => { setMenuOpen(false); input.current?.focus(); }}
         />
       )}
 
@@ -354,7 +387,7 @@ export function Room({ scenario, settings, live, onGoals }: Props) {
               <h3>Lines to practise</h3>
               {corrections.map((t) => (
                 <div className="phrase" key={t.id}>
-                  <PlayButton playing={speaking === `t-s-${t.id}`} onClick={() => speak(`t-s-${t.id}`, t.review!.corrected, "teacher", settings.slow)} label={`Hear ${t.review!.corrected}`} />
+                  <PlayButton playing={speaking === `t-s-${t.id}`} onClick={() => play(`t-s-${t.id}`, t.review!.corrected, "teacher")} label={`Hear ${t.review!.corrected}`} />
                   <div><Zh text={t.review!.corrected} pinyin={settings.pinyin} /><small>{t.review!.note}</small></div>
                 </div>
               ))}

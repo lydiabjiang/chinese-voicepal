@@ -29,6 +29,15 @@ const PEOPLE: Record<string, string> = {
   plane: "a Chinese woman of about 36 who runs a small guesthouse. Shoulder-length wavy dark brown hair, light freckles and a faint tan, an open, curious smile. Rust-coloured linen shirt with a small silver pendant",
   friend: "a Chinese man of about 33, a museum curator who cycles. Neatly parted black hair, short beard stubble, slightly sunburnt nose and cheeks, a wide, delighted smile. Soft navy blue crew-neck jumper",
   checkout: "a Chinese woman of about 44, a brisk, friendly supermarket cashier. Black hair clipped back, a round face, a quick, helpful smile. Plain red work waistcoat over a pale blue shirt",
+  gym: "a Chinese woman of about 30, a friendly regular at a gym. Black hair in a high ponytail with a few loose strands, a light healthy flush, a relaxed, open grin. Plain charcoal sports T-shirt with a small towel round her neck",
+  dogs: "a Chinese man of about 23, a veterinary student who walks dogs. Fluffy black hair, a gentle, slightly shy smile. Forest green fleece jacket over a white T-shirt, with a plain dog lead slung across his chest",
+  dinner: "a Chinese woman of about 29, a lively nurse who loves food. Shoulder-length black hair with a side parting, dimples, a mischievous, enthusiastic smile. Bright tomato-red knitted jumper",
+  ajie: "a Chinese man of about 30, a sensible, dry-humoured accountant. Short tidy black hair, rectangular metal glasses, one corner of his mouth raised in a wry smile. Soft grey-blue buttoned shirt with the sleeves rolled up",
+  restaurant: "a Chinese woman of about 48, a warm, quick waitress in a home-style Sichuan restaurant. Black hair in a neat bun, rosy cheeks, a hearty smile. Dark indigo cotton jacket uniform with cloth knot buttons",
+  fastfood: "a Chinese man of about 20, a cheerful student working at a fast-food counter. Short black hair under a plain dark cap, a fresh, eager smile. Plain dark grey polo uniform with a thin mustard yellow collar, no logo",
+  american: "a Chinese man of about 62, a retired tram mechanic with endless curiosity. Thick salt-and-pepper hair, friendly creases round bright eyes, a wide, interested smile. Beige zip-up jacket over a checked shirt",
+  bump: "a Chinese woman of about 41, an architect on her way to a meeting. Chin-length black hair, slightly windswept, a composed face with a forgiving half smile. Camel wool coat over a black roll-neck",
+  trip: "a Chinese woman of about 32, a primary school music teacher who loves planning trips. Long black hair in a loose plait over one shoulder, an excited, bright-eyed smile. Teal linen shirt with a thin striped scarf",
   teacher: "a Chinese woman of about 36, a patient, witty language teacher. Sleek black bob with a soft fringe, thin round glasses, an encouraging smile. Ivory silk blouse with a red neck scarf",
 };
 

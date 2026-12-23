@@ -5,6 +5,8 @@ export type Review = { verdict: "good" | "polish" | "fix"; corrected: string; no
 export type Turn = {
   id: number;
   who: "them" | "you";
+  /** The speaker's id, when it isn't the learner. */
+  by?: string;
   zh: string;
   en: string;
   spoken?: boolean;

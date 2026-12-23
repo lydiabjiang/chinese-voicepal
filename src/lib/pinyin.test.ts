@@ -21,5 +21,8 @@ const CASES: [string, string][] = [
   ["我还要一把青菜", "wǒ hái yào yì bǎ qīng cài"],
   ["我不知道", "wǒ bù zhī dào"],
   ["橘子多少钱一斤", "jú zi duō shao qián yì jīn"],
+  ["您也一起来吧", "nín yě yì qǐ lái ba"],
+  ["来一碗担担面", "lái yì wǎn dàn dàn miàn"],
+  ["我有点儿晕机", "wǒ yǒu diǎn r yùn jī"],
 ];
 for (const [zh, want] of CASES) test(zh, () => assert.equal(read(zh), want));

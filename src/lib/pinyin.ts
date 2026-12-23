@@ -22,7 +22,7 @@ const WORDS: Record<string, string> = {
   有空: "yǒu kòng", 没空: "méi kòng", 空闲: "kòng xián", 长大: "zhǎng dà", 长这么: "zhǎng zhè me", 长得: "zhǎng de", 又长高: "yòu zhǎng gāo",
   还书: "huán shū", 还钱: "huán qián", 还给: "huán gěi", 多少: "duō shao", 打的: "dǎ dī", 倒水: "dào shuǐ", 待会: "dāi huì",
   好嘞: "hǎo lei", 干什么: "gàn shén me", 教我: "jiāo wǒ", 教你: "jiāo nǐ", 教中文: "jiāo zhōng wén", 教汉语: "jiāo hàn yǔ", 教书: "jiāo shū",
-  嗨: "hāi", 嗯: "èn", 好客: "hào kè",
+  担担面: "dàn dàn miàn", 一起来: "yì qǐ lái", 晕机: "yùn jī", 晕车: "yùn chē", 嗨: "hāi", 嗯: "èn", 好客: "hào kè",
 };
 customPinyin(WORDS);
 

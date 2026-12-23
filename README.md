@@ -49,7 +49,8 @@ The app is a Vercel project of its own, at voicepal.lydiajiang.dev. The portfoli
 
 ## Where things are
 
-- `shared/scenarios.ts`: every room's character, goals, vocabulary and script. A character's `story` lists facts about their life that live replies stay true to. Add a scenario here, then its picture in `src/components/Scene.tsx`, the character's portrait in `public/people` and `src/components/Bubble.tsx`, and its place on the wall in `src/components/Wall.tsx`.
+- `shared/scenarios.ts`: every room's character, goals, vocabulary and script. A character's `story` lists facts about their life that live replies stay true to. `others` adds more people, for a group conversation, and `menu` adds a menu to order from. Add a scenario here, then its picture in `src/components/Scene.tsx`, the character's portrait in `public/people` and `src/components/Bubble.tsx`, and its place on the wall in `src/components/Wall.tsx`.
+- `shared/menus.ts`: the Sichuan and McDonald's menus. Prices are typical ones, not live.
 - `server/prompts.ts`: how the characters and the teacher behave.
 - `server/app.ts`: the API. The key stays here and never reaches the browser. `server/index.ts` runs it on this computer and `api/index.ts` runs it on Vercel.
 - `server/limits.ts`: usage limits on everything that costs money.
@@ -71,6 +72,6 @@ The photographs, prints and textiles in `public/art` come from Wikimedia Commons
 
 The people are AI-generated and don't exist. `npm run portraits` creates any that are missing, and `npm run portraits -- cafe` replaces one. It needs `GEMINI_API_KEY` in `.env` with billing turned on, and each image is charged to that key. The app only needs the finished pictures. Full-size originals are in `portraits/`.
 
-The painted cut-outs on the wall (tangerines, birdcage, goldfish and so on) are AI-generated too, in the manner of old export watercolours. `src/components/Wall.tsx` sets where each one hangs, how far it drifts and whether it moves. The office, plane, teahouse and checkout scenes are AI-generated as well.
+The painted cut-outs on the wall (tangerines, birdcage, goldfish and so on) are AI-generated too, in the manner of old export watercolours. `src/components/Wall.tsx` sets where each one hangs, how far it drifts and whether it moves. The office, plane, teahouse and checkout scenes are AI-generated as well, and so are the eight rooms from the gym to the big trip.
 
 Of the photographs and historical artworks, eleven are public domain or CC0. The market, café, taxi and hutong gate photographs are CC BY-SA: keep their credits visible, and share edited versions under the same licence.
